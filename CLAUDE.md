@@ -18,8 +18,7 @@ Grafana Cloud ──GET /api/v1/query*──▶ nginx ────────�
 
 ## Identity — read this first
 
-**Never use the `gh` CLI in this repo.** It is authenticated as `ctxlong`
-(the user's work/mem0 account). This is a personal repo under `ltranco`.
+This is a personal repo under `ltranco`; the `gh` CLI is signed in as `ltranco` too.
 
 Plain `git` over SSH is correct and already pinned locally:
 
@@ -29,8 +28,7 @@ user.email      ltran.co8@gmail.com
 core.sshCommand ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes
 ```
 
-`~/.ssh/id_ed25519` → **ltranco**. `~/.ssh/id_ed25519_mem0` → ctxlong. Verify
-with `ssh -T -o IdentitiesOnly=yes -i <key> git@github.com`.
+`~/.ssh/id_ed25519` → **ltranco**, the only GitHub key on this Mac.
 
 For repo secrets or anything else needing the GitHub API, ask the user to do it
 in the web UI.
