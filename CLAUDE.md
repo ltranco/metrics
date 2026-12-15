@@ -92,7 +92,7 @@ that were never recorded. The allowlist regex is anchored, so `/export/native` a
 Grafana Cloud: stack `ltranco.grafana.net`, Prometheus datasource uid
 `dft9acuz7p05cd`, dashboard uid **`proto`** (not `my-life` — see below).
 
-Read the ingest token with `ssh linode 'cat /opt/metrics/.env'`. To rotate:
+Read the ingest token (admin only, your sudo password) with `ssh -t linode sudo cat /opt/metrics/.env`. To rotate:
 write a new value, `cd /opt/metrics && docker compose up -d`, update the
 Shortcut.
 
@@ -340,7 +340,7 @@ it reads red early in the week even when on pace. The user knows; they said
 Habits that each caught a real bug here:
 
 - **Run queries against live VM over SSH before wiring them into a panel.**
-  `ssh linode` then `curl -s -G localhost:8428/api/v1/query_range ...`.
+  `echo '/api/v1/query_range?query=...&start=...' | ssh linode-ops metrics-api` (the server's ops gate; URL-encode the query).
 - **Run panel JS in `node` over real exported data.** This is what caught the
   clipped-week artifact and the missing-day bug.
 - **Read a plugin's `module.js` from `plugins-cdn.grafana.net` instead of
