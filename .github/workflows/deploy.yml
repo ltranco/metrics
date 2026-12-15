@@ -17,6 +17,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -37,28 +38,26 @@ jobs:
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
 
-      - name: Deploy to Linode
-        uses: appleboy/ssh-action@v1.0.0
+      # The runner joins the tailnet as tag:ci (Tailscale workload identity: GitHub's
+      # OIDC token, no stored secret) because the Linode takes SSH only over Tailscale.
+      - name: Join tailnet
+        uses: tailscale/github-action@v4
         with:
-          host: ${{ secrets.LINODE_HOST }}
-          username: ${{ secrets.LINODE_USER }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          script: |
-            # Clone repo if doesn't exist, otherwise pull latest
-            if [ ! -d /opt/metrics-repo/.git ]; then
-              git clone https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git /opt/metrics-repo
-            else
-              cd /opt/metrics-repo
-              git remote set-url origin https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git
-              git fetch origin
-              git reset --hard origin/${{ github.ref_name }}
-            fi
+          oauth-client-id: ${{ vars.TS_CLIENT_ID }}
+          audience: ${{ vars.TS_AUDIENCE }}
+          tags: tag:ci
+          ping: ${{ vars.LINODE_TS_IP }}
 
-            # Run deployment script
-            export GITHUB_REPO=${{ github.repository }}
-            export DOCKER_IMAGE=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
-
-            cd /opt/metrics-repo/deploy
-            chmod +x deploy.sh
-            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ${{ env.REGISTRY }} -u ${{ github.actor }} --password-stdin
-            ./deploy.sh
+      # This key reaches only the server's ops gate, pinned to `ci metrics`: it pulls the
+      # new image with this job's token and restarts the app. No shell, nothing else.
+      # nginx, compose and unit changes are admin-only on the server.
+      - name: Deploy to Linode
+        env:
+          SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HOST: ${{ vars.LINODE_TS_IP }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          echo "$HOST ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMfbPxXWiDVsYGszZ1QDyiaLOc+abNY+lXinZ8astSan" > ~/.ssh/known_hosts
+          printf '%s\n' "$REGISTRY_TOKEN" | ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "root@$HOST" ci metrics
